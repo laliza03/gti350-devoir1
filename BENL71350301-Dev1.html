@@ -1,0 +1,144 @@
+
+<html>
+<head>
+<title>Space Invaders</title>
+<meta charset="utf-8"/>
+</head>
+<body>
+<canvas id="myCanvas" width="300" height="300" style="border:2px solid #000000;">
+</canvas>
+<br/> Touches de flèches: déplacer votre vaisseau
+<br/> Barre d'espace: lancer un missile
+
+<script>
+let canvas = document.getElementById("myCanvas");
+let C = canvas.getContext("2d");
+
+let hero_x;
+let hero_y;
+let hero_size = 20;
+let missiles = []; // each element is {x,y}
+let missile_speedY = -5; // pixels per time step
+
+// minimal enemies system
+let enemies = [];
+const enemy_size = 12;
+const enemy_speed = 1.5;
+const enemy_spawnInterval = 2000; // ms
+let spawnTimerMs = 0;
+
+
+
+
+function initializeGame() {
+    hero_x = canvas.width / 2;
+    hero_y = canvas.height - hero_size/2 - 5;
+}
+
+function advanceGame() {
+    for ( let i = missiles.length-1; i >= 0; --i ) {
+        let m = missiles[i];
+        m.y += missile_speedY;
+        if ( m.y < 0 ) {
+            // the missile has moved up past the top of the canvas, so despawn it
+            missiles.splice(i,1);
+        }
+    }
+
+    // update enemies, remove if off-bottom, simple collision AABB with missiles
+    for (let i = enemies.length - 1; i >= 0; --i) {
+        let e = enemies[i];
+        e.y += e.speed;
+        if ( e.y - e.size/2 > canvas.height ) {
+            enemies.splice(i, 1);
+            continue;
+        }
+        for (let j = missiles.length - 1; j >= 0; --j) {
+            let m = missiles[j];
+            if ( Math.abs(e.x - m.x) < e.size/2 && Math.abs(e.y - m.y) < e.size/2 ) {
+                enemies.splice(i, 1);
+                missiles.splice(j, 1);
+                break;
+            }
+        }
+    }
+
+    spawnTimerMs += 100;
+    if ( spawnTimerMs >= enemy_spawnInterval ) {
+        spawnTimerMs -= enemy_spawnInterval;
+        // spawn one enemy at random x, above the top
+        let x = Math.floor((enemy_size/2) + Math.random()*(canvas.width - enemy_size));
+        let y = -enemy_size/2;
+        enemies.push({ x:x, y:y, size:enemy_size, speed:enemy_speed });
+    }
+}
+
+function fireMissile() {
+    missiles.push( {x:hero_x, y:hero_y});
+}
+
+function strokeUpTriangle( centerX, centerY, size ) {
+    let r = size/2;
+    C.beginPath();
+    C.moveTo(centerX-r,centerY+r);
+    C.lineTo(centerX+r,centerY+r);
+    C.lineTo(centerX,centerY-r);
+    C.lineTo(centerX-r,centerY+r);
+    C.stroke();
+}
+function fillUpTriangle( centerX, centerY, size ) {
+    let r = size/2;
+    C.beginPath();
+    C.moveTo(centerX-r,centerY+r);
+    C.lineTo(centerX+r,centerY+r);
+    C.lineTo(centerX,centerY-r);
+    // C.lineTo(centerX-r,centerY+r);
+    C.fill();
+}
+
+function drawGame() {
+    C.fillStyle = '#000000';
+    C.fillRect( 0, 0, canvas.width, canvas.height );
+    
+    // draw enemies (green squares)
+    C.fillStyle = "#00ff00";
+    for (let i = 0; i < enemies.length; ++i) {
+        let e = enemies[i];
+        C.fillRect(e.x - e.size/2, e.y - e.size/2, e.size, e.size);
+    }
+
+    C.strokeStyle = "#ff8000";
+    for ( let i = missiles.length-1; i >= 0; --i ) {
+        let mi = missiles[i];
+        strokeUpTriangle( mi.x, mi.y, hero_size/2 );
+    }
+
+    C.fillStyle = '#0080ff';
+    fillUpTriangle( hero_x, hero_y, hero_size );
+
+}
+
+function keyDownHandler(e) {
+    console.log("keyCode: " + e.keyCode );
+    e = e || window.event;
+
+    if (e.keyCode === 37 && (hero_x-hero_size/2) > 0) { // left arrow
+        hero_x -= hero_size /4;
+    }
+    else if (e.keyCode === 39 && (hero_x+hero_size/2) < canvas.width) { // right arrow
+        hero_x += hero_size /4;
+    }
+    else if ( e.keyCode == 32) { // space
+        fireMissile();
+    }
+}
+
+document.onkeydown = keyDownHandler;
+
+
+initializeGame();
+setInterval( function() { advanceGame(); drawGame(); }, 100 /*milliseconds*/ );
+
+</script>
+</body>
+</html>
