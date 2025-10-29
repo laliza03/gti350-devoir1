@@ -20,14 +20,16 @@ let hero_size = 20;
 let missiles = []; // each element is {x,y}
 let missile_speedY = -5; // pixels per time step
 
-// minimal enemies system
 let enemies = [];
-const enemy_size = 12;
+const enemy_size = 10;
 const enemy_speed = 1.5;
-const enemy_spawnInterval = 2000; // ms
+const enemy_spawnInterval = 2500; // ms
 let spawnTimerMs = 0;
 
-
+let explosions = [];
+const EXPLOSION_DURATION = 1000; // ms (0.5s expand + 0.5s shrink)
+const EXPLOSION_GROW_MS = 500;
+const EXPLOSION_MAX_RADIUS = 20;
 
 
 function initializeGame() {
@@ -45,7 +47,7 @@ function advanceGame() {
         }
     }
 
-    // update enemies, remove if off-bottom, simple collision AABB with missiles
+    // update enemies, remove if off-bottom, simple collision with missiles
     for (let i = enemies.length - 1; i >= 0; --i) {
         let e = enemies[i];
         e.y += e.speed;
@@ -56,6 +58,13 @@ function advanceGame() {
         for (let j = missiles.length - 1; j >= 0; --j) {
             let m = missiles[j];
             if ( Math.abs(e.x - m.x) < e.size/2 && Math.abs(e.y - m.y) < e.size/2 ) {
+                explosions.push({
+                    x: e.x,
+                    y: e.y,
+                    start: Date.now(),
+                    duration: EXPLOSION_DURATION,
+                    maxRadius: EXPLOSION_MAX_RADIUS
+                });
                 enemies.splice(i, 1);
                 missiles.splice(j, 1);
                 break;
@@ -63,7 +72,15 @@ function advanceGame() {
         }
     }
 
-    spawnTimerMs += 100;
+    // remove finished explosions
+    let now = Date.now();
+    for (let i = explosions.length - 1; i >= 0; --i) {
+        let exp = explosions[i];
+        if ( now - exp.start >= exp.duration ) {
+            explosions.splice(i, 1);
+        }
+    }
+    spawnTimerMs += 300;
     if ( spawnTimerMs >= enemy_spawnInterval ) {
         spawnTimerMs -= enemy_spawnInterval;
         // spawn one enemy at random x, above the top
@@ -100,11 +117,26 @@ function drawGame() {
     C.fillStyle = '#000000';
     C.fillRect( 0, 0, canvas.width, canvas.height );
     
+    // draw explosions (expand 0.5s then shrink 0.5s)
+    C.fillStyle = 'rgba(255,16,0,0.95)';
+    const now = Date.now();
+    for (let i = 0; i < explosions.length; ++i) {
+        const exp = explosions[i];
+        const t = Math.max(0, Math.min(1, (now - exp.start) / exp.duration)); // 0..1
+        const tri = 1 - Math.abs(2 * t - 1); // triangular: 0->1->0 over t in [0,1]
+        const r = exp.maxRadius * 0.5 * tri;
+        if (r > 0) {
+            C.beginPath();
+            C.arc(exp.x, exp.y, r, 0, Math.PI * 2);
+            C.fill();
+        }
+    }
+
     // draw enemies (green squares)
-    C.fillStyle = "#00ff00";
+    C.strokeStyle = "#00ff00";
     for (let i = 0; i < enemies.length; ++i) {
         let e = enemies[i];
-        C.fillRect(e.x - e.size/2, e.y - e.size/2, e.size, e.size);
+        C.strokeRect(e.x - e.size/2, e.y - e.size/2, e.size, e.size);
     }
 
     C.strokeStyle = "#ff8000";
